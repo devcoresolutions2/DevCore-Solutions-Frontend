@@ -3170,7 +3170,7 @@ export async function apiDeleteAdminService(
   });
 }
 
-export async function apiListAdminShowcase(): Promise<{ items: any[] }> {
+export async function apiListAdminShowcase(): Promise<{ items: ShowcaseItem[] }> {
   return await apiFetch("/api/admin/content/showcase", { cache: "no-store" });
 }
 
@@ -3188,7 +3188,7 @@ export async function apiCreateAdminShowcase(payload: {
   coverImage?: string;
   caseStudySlug?: string;
   featuredOnHome?: boolean;
-}): Promise<{ item: any }> {
+}): Promise<{ item: ShowcaseItem }> {
   return await apiFetch("/api/admin/content/showcase", {
     method: "POST",
     body: JSON.stringify(payload),
@@ -3211,7 +3211,7 @@ export async function apiUpdateAdminShowcase(
     caseStudySlug?: string;
     featuredOnHome?: boolean;
   }
-): Promise<{ item: any }> {
+): Promise<{ item: ShowcaseItem }> {
   return await apiFetch(`/api/admin/content/showcase/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(payload),
@@ -3224,7 +3224,7 @@ export async function apiDeleteAdminShowcase(id: string): Promise<{ deleted: boo
   });
 }
 
-export async function apiListAdminProjects(): Promise<{ items: any[] }> {
+export async function apiListAdminProjects(): Promise<{ items: ProjectItem[] }> {
   return await apiFetch("/api/admin/content/projects", { cache: "no-store" });
 }
 
@@ -3240,7 +3240,7 @@ export async function apiCreateAdminProject(payload: {
   metrics?: { label: string; value: string }[];
   liveUrl?: string;
   coverImage?: string;
-}): Promise<{ item: any }> {
+}): Promise<{ item: ProjectItem }> {
   return await apiFetch("/api/admin/content/projects", {
     method: "POST",
     body: JSON.stringify(payload),
@@ -3261,7 +3261,7 @@ export async function apiUpdateAdminProject(
     liveUrl?: string;
     coverImage?: string;
   }
-): Promise<{ item: any }> {
+): Promise<{ item: ProjectItem }> {
   return await apiFetch(`/api/admin/content/projects/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(payload),
