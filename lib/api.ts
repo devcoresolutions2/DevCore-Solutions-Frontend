@@ -190,23 +190,28 @@ export async function getShowcaseList(
     if (params.cursor) q.set("cursor", params.cursor);
     if (params.category) q.set("category", params.category);
     const qs = q.toString();
-    return await apiFetch<ShowcaseListResult>(`/api/public/showcase${qs ? `?${qs}` : ""}`, {
+    const res = await apiFetch<ShowcaseListResult>(`/api/public/showcase${qs ? `?${qs}` : ""}`, {
       cache: "no-store",
     });
+    if (res && Array.isArray(res.items) && res.items.length > 0) return res;
+    return { items: MOCK_SHOWCASE.slice(0, params.limit || 6), total: MOCK_SHOWCASE.length };
   } catch (err) {
-    console.error("[api] Failed to fetch showcase list:", err);
-    return { items: [], total: 0 };
+    formatFallbackWarning("showcase list", err);
+    return { items: MOCK_SHOWCASE.slice(0, params.limit || 6), total: MOCK_SHOWCASE.length };
   }
 }
 
 export async function getShowcaseBySlug(slug: string): Promise<ShowcaseItem | null> {
   if (USE_MOCK) return MOCK_SHOWCASE.find((s) => s.slug === slug) ?? null;
   try {
-    return await apiFetch<ShowcaseItem>(`/api/public/showcase/${encodeURIComponent(slug)}`, {
+    const res = await apiFetch<ShowcaseItem>(`/api/public/showcase/${encodeURIComponent(slug)}`, {
       cache: "no-store",
     });
-  } catch {
-    return null;
+    if (res) return res;
+    return MOCK_SHOWCASE.find((s) => s.slug === slug) ?? null;
+  } catch (err) {
+    formatFallbackWarning(`showcase (${slug})`, err);
+    return MOCK_SHOWCASE.find((s) => s.slug === slug) ?? null;
   }
 }
 
@@ -242,23 +247,28 @@ export async function getProjectList(
     if (params.category) q.set("category", params.category);
     if (params.tech) q.set("tech", params.tech);
     const qs = q.toString();
-    return await apiFetch<ProjectListResult>(`/api/public/projects${qs ? `?${qs}` : ""}`, {
+    const res = await apiFetch<ProjectListResult>(`/api/public/projects${qs ? `?${qs}` : ""}`, {
       cache: "no-store",
     });
+    if (res && Array.isArray(res.items) && res.items.length > 0) return res;
+    return { items: MOCK_PROJECTS.slice(0, params.limit || 6), total: MOCK_PROJECTS.length };
   } catch (err) {
-    console.error("[api] Failed to fetch project list:", err);
-    return { items: [], total: 0 };
+    formatFallbackWarning("project list", err);
+    return { items: MOCK_PROJECTS.slice(0, params.limit || 6), total: MOCK_PROJECTS.length };
   }
 }
 
 export async function getProjectBySlug(slug: string): Promise<ProjectItem | null> {
   if (USE_MOCK) return MOCK_PROJECTS.find((p) => p.slug === slug) ?? null;
   try {
-    return await apiFetch<ProjectItem>(`/api/public/projects/${encodeURIComponent(slug)}`, {
+    const res = await apiFetch<ProjectItem>(`/api/public/projects/${encodeURIComponent(slug)}`, {
       cache: "no-store",
     });
-  } catch {
-    return null;
+    if (res) return res;
+    return MOCK_PROJECTS.find((p) => p.slug === slug) ?? null;
+  } catch (err) {
+    formatFallbackWarning(`project (${slug})`, err);
+    return MOCK_PROJECTS.find((p) => p.slug === slug) ?? null;
   }
 }
 
@@ -269,7 +279,7 @@ export async function getServices(): Promise<ServiceItem[]> {
     const raw = await apiFetch<RawBackendService[]>("/api/public/services", {
       cache: "no-store",
     });
-    if (Array.isArray(raw)) {
+    if (Array.isArray(raw) && raw.length > 0) {
       return raw.map((item, idx) => ({
         id: item.id || String(idx + 1),
         title: item.title,
@@ -297,10 +307,10 @@ export async function getServices(): Promise<ServiceItem[]> {
         gridSpan: item.gridSpan || (idx === 0 ? "large" : idx === 1 ? "medium" : "small"),
       }));
     }
-    return [];
+    return MOCK_SERVICES;
   } catch (err) {
-    console.error("[api] Failed to fetch services from backend:", err);
-    return [];
+    formatFallbackWarning("services", err);
+    return MOCK_SERVICES;
   }
 }
 
@@ -330,12 +340,14 @@ export async function getEngagementTiers(): Promise<EngagementTier[]> {
 export async function getTestimonials(): Promise<TestimonialItem[]> {
   if (USE_MOCK) return MOCK_TESTIMONIALS;
   try {
-    return await apiFetch<TestimonialItem[]>("/api/public/testimonials", {
+    const res = await apiFetch<TestimonialItem[]>("/api/public/testimonials", {
       cache: "no-store",
     });
+    if (Array.isArray(res) && res.length > 0) return res;
+    return MOCK_TESTIMONIALS;
   } catch (err) {
-    console.error("[api] Failed to fetch testimonials:", err);
-    return [];
+    formatFallbackWarning("testimonials", err);
+    return MOCK_TESTIMONIALS;
   }
 }
 
@@ -504,7 +516,7 @@ export async function getJobs(params?: {
     const raw = await apiFetch<RawBackendJob[]>("/api/public/jobs", {
       cache: "no-store",
     });
-    if (Array.isArray(raw)) {
+    if (Array.isArray(raw) && raw.length > 0) {
       const mapped: JobItem[] = raw.map((j) => ({
         id: j.id,
         slug: j.slug || j.id,
@@ -527,10 +539,12 @@ export async function getJobs(params?: {
       if (filterStatus === "ALL") return mapped;
       return mapped.filter((j) => j.status === filterStatus);
     }
-    return [];
+    if (filterStatus === "ALL") return MOCK_JOBS;
+    return MOCK_JOBS.filter((j) => j.status === filterStatus);
   } catch (err) {
-    console.error("[api] Failed to fetch jobs from backend:", err);
-    return [];
+    formatFallbackWarning("jobs", err);
+    if (filterStatus === "ALL") return MOCK_JOBS;
+    return MOCK_JOBS.filter((j) => j.status === filterStatus);
   }
 }
 
@@ -564,9 +578,10 @@ export async function getJobById(id: string): Promise<JobItem | null> {
         createdAt: j.createdAt,
       };
     }
-    return null;
-  } catch {
-    return null;
+    return MOCK_JOBS.find((m) => m.id === id || m.slug === id) ?? null;
+  } catch (err) {
+    formatFallbackWarning(`job (${id})`, err);
+    return MOCK_JOBS.find((m) => m.id === id || m.slug === id) ?? null;
   }
 }
 
@@ -679,12 +694,14 @@ export async function submitJobApplication(
 export async function getSubmittedApplications(): Promise<SubmittedApplicationItem[]> {
   if (USE_MOCK) return IN_MEMORY_APPLICATIONS;
   try {
-    return await apiFetch<SubmittedApplicationItem[]>("/api/admin/applications", {
+    const res = await apiFetch<SubmittedApplicationItem[]>("/api/admin/applications", {
       cache: "no-store",
     });
+    if (Array.isArray(res) && res.length > 0) return res;
+    return IN_MEMORY_APPLICATIONS;
   } catch (err) {
-    console.error("[api] Failed to fetch applications from backend:", err);
-    return [];
+    formatFallbackWarning("applications", err);
+    return IN_MEMORY_APPLICATIONS;
   }
 }
 
@@ -835,12 +852,22 @@ export async function getEngineeringPrinciples(params?: {
   }
   try {
     const q = params?.publishedOnly ? "?publishedOnly=true" : "";
-    return await apiFetch<EngineeringPrincipleItem[]>(`/api/public/about/principles${q}`, {
+    const res = await apiFetch<EngineeringPrincipleItem[]>(`/api/public/about/principles${q}`, {
       cache: "no-store",
     });
+    if (Array.isArray(res) && res.length > 0) return res;
+    let items = [...IN_MEMORY_ENGINEERING_PRINCIPLES];
+    if (params?.publishedOnly) {
+      items = items.filter((p) => p.isPublished);
+    }
+    return items.sort((a, b) => a.orderIndex - b.orderIndex);
   } catch (err) {
-    console.error("[api] Failed to fetch engineering principles:", err);
-    return [];
+    formatFallbackWarning("engineering principles", err);
+    let items = [...IN_MEMORY_ENGINEERING_PRINCIPLES];
+    if (params?.publishedOnly) {
+      items = items.filter((p) => p.isPublished);
+    }
+    return items.sort((a, b) => a.orderIndex - b.orderIndex);
   }
 }
 
@@ -940,12 +967,22 @@ export async function getTeamMembers(params?: {
   }
   try {
     const q = params?.publishedOnly ? "?publishedOnly=true" : "";
-    return await apiFetch<TeamMemberItem[]>(`/api/public/about/team${q}`, {
+    const res = await apiFetch<TeamMemberItem[]>(`/api/public/about/team${q}`, {
       cache: "no-store",
     });
+    if (Array.isArray(res) && res.length > 0) return res;
+    let items = [...IN_MEMORY_TEAM_MEMBERS];
+    if (params?.publishedOnly) {
+      items = items.filter((m) => m.isPublished);
+    }
+    return items.sort((a, b) => a.displayOrder - b.displayOrder);
   } catch (err) {
-    console.error("[api] Failed to fetch team members:", err);
-    return [];
+    formatFallbackWarning("team members", err);
+    let items = [...IN_MEMORY_TEAM_MEMBERS];
+    if (params?.publishedOnly) {
+      items = items.filter((m) => m.isPublished);
+    }
+    return items.sort((a, b) => a.displayOrder - b.displayOrder);
   }
 }
 
