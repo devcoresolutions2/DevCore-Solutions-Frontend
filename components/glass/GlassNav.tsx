@@ -418,7 +418,14 @@ export function GlassNav({ whatsappNumber = "", phone = "" }: GlassNavProps) {
                     className="w-6 h-6"
                     textClassName="text-[10px]"
                   />
-                  <span className="hidden sm:inline text-[11.5px] xl:text-xs font-semibold text-[var(--text-primary)] max-w-[78px] xl:max-w-[110px] 2xl:max-w-[130px] truncate">
+                  <span
+                    className={cn(
+                      "hidden sm:inline text-[11.5px] xl:text-xs font-semibold text-[var(--text-primary)] truncate",
+                      isAdmin
+                        ? "max-w-[180px] xl:max-w-[220px]"
+                        : "max-w-[115px] xl:max-w-[160px] 2xl:max-w-[200px]"
+                    )}
+                  >
                     {user.name}
                   </span>
                   <ChevronDown

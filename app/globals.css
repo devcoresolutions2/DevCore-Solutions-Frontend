@@ -1358,9 +1358,6 @@
   .max-w-7xl {
     max-width: var(--container-7xl);
   }
-  .max-w-\[78px\] {
-    max-width: 78px;
-  }
   .max-w-\[80vw\] {
     max-width: 80vw;
   }
@@ -1372,6 +1369,9 @@
   }
   .max-w-\[100vw\] {
     max-width: 100vw;
+  }
+  .max-w-\[115px\] {
+    max-width: 115px;
   }
   .max-w-\[120px\] {
     max-width: 120px;
@@ -6788,8 +6788,11 @@
     .xl\:w-\[460px\] {
       width: 460px;
     }
-    .xl\:max-w-\[110px\] {
-      max-width: 110px;
+    .xl\:max-w-\[160px\] {
+      max-width: 160px;
+    }
+    .xl\:max-w-\[220px\] {
+      max-width: 220px;
     }
     .xl\:grid-cols-3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -6834,8 +6837,8 @@
     }
   }
   @media (width >= 96rem) {
-    .\32 xl\:max-w-\[130px\] {
-      max-width: 130px;
+    .\32 xl\:max-w-\[200px\] {
+      max-width: 200px;
     }
     .\32 xl\:gap-1 {
       gap: var(--spacing);
