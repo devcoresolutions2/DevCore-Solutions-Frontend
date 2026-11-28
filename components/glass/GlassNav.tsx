@@ -269,7 +269,7 @@ export function GlassNav({ whatsappNumber = "", phone = "" }: GlassNavProps) {
 
           {/* Desktop Center Navigation Links (borderless floating layout) */}
           <div
-            className="relative isolate hidden lg:flex items-center gap-0.5 2xl:gap-1 min-w-0"
+            className="relative isolate hidden lg:flex items-center gap-0 xl:gap-0.5 2xl:gap-1 min-w-0"
             role="menubar"
             onMouseLeave={() => setHoveredHref(null)}
           >
@@ -289,7 +289,7 @@ export function GlassNav({ whatsappNumber = "", phone = "" }: GlassNavProps) {
                     }
                   }}
                   className={cn(
-                    "relative px-1.5 xl:px-2 2xl:px-3 py-1.5 rounded-lg text-xs xl:text-[13px] 2xl:text-sm transition-colors duration-150 select-none whitespace-nowrap",
+                    "relative px-1.5 xl:px-2.5 2xl:px-3 py-1.5 rounded-lg text-[11.5px] xl:text-[13px] 2xl:text-sm transition-colors duration-150 select-none whitespace-nowrap",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]",
                     active
                       ? "text-[var(--brand-contrast)] font-semibold"
@@ -351,7 +351,7 @@ export function GlassNav({ whatsappNumber = "", phone = "" }: GlassNavProps) {
           </div>
 
           {/* Right Action Cluster */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2 shrink-0">
             <ThemeToggle />
 
             {/* WhatsApp Quick Button */}
@@ -363,15 +363,15 @@ export function GlassNav({ whatsappNumber = "", phone = "" }: GlassNavProps) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  "w-9 h-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75",
-                  "hidden sm:flex lg:hidden xl:flex items-center justify-center text-[var(--success)]",
+                  "w-8 h-8 xl:w-9 xl:h-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75",
+                  "hidden sm:flex items-center justify-center text-[var(--success)]",
                   "hover:bg-[var(--bg-elevated)] hover:border-[var(--success)]/60 hover:shadow-sm transition-colors duration-150",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                 )}
                 aria-label="Chat on WhatsApp"
                 title="Chat on WhatsApp"
               >
-                <MessageCircle size={16} aria-hidden="true" />
+                <MessageCircle size={15} aria-hidden="true" />
               </motion.a>
             )}
 
@@ -382,15 +382,15 @@ export function GlassNav({ whatsappNumber = "", phone = "" }: GlassNavProps) {
                 whileTap={{ scale: 0.96 }}
                 href={`tel:${phone}`}
                 className={cn(
-                  "w-9 h-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75",
-                  "hidden sm:flex lg:hidden xl:flex items-center justify-center text-[var(--text-primary)]",
+                  "w-8 h-8 xl:w-9 xl:h-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75",
+                  "hidden sm:flex items-center justify-center text-[var(--text-primary)]",
                   "hover:bg-[var(--bg-elevated)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors duration-150",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                 )}
                 aria-label={`Call ${phone}`}
                 title={`Call ${phone}`}
               >
-                <Phone size={15} aria-hidden="true" />
+                <Phone size={14} aria-hidden="true" />
               </motion.a>
             )}
 
@@ -402,7 +402,7 @@ export function GlassNav({ whatsappNumber = "", phone = "" }: GlassNavProps) {
                   type="button"
                   onClick={() => setUserMenuOpen((prev) => !prev)}
                   className={cn(
-                    "inline-flex items-center gap-2 pl-1.5 pr-2.5 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/85",
+                    "inline-flex items-center gap-1.5 xl:gap-2 pl-1 pr-2 xl:pl-1.5 xl:pr-2.5 h-8 xl:h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/85",
                     "hover:border-[var(--brand-primary)] transition-colors duration-150 cursor-pointer",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]",
                     userMenuOpen && "border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/15"
@@ -418,7 +418,7 @@ export function GlassNav({ whatsappNumber = "", phone = "" }: GlassNavProps) {
                     className="w-6 h-6"
                     textClassName="text-[10px]"
                   />
-                  <span className="hidden sm:inline lg:hidden xl:inline text-xs font-semibold text-[var(--text-primary)] max-w-[96px] 2xl:max-w-[130px] truncate">
+                  <span className="hidden sm:inline text-[11.5px] xl:text-xs font-semibold text-[var(--text-primary)] max-w-[78px] xl:max-w-[110px] 2xl:max-w-[130px] truncate">
                     {user.name}
                   </span>
                   <ChevronDown
@@ -510,8 +510,8 @@ export function GlassNav({ whatsappNumber = "", phone = "" }: GlassNavProps) {
               <Link
                 href="/contact"
                 className={cn(
-                  "hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold group",
-                  "h-9 px-3 2xl:px-4 rounded-xl",
+                  "hidden sm:inline-flex items-center gap-1.5 text-[11.5px] xl:text-xs font-semibold group",
+                  "h-8 xl:h-9 px-2.5 xl:px-3.5 2xl:px-4 rounded-xl",
                   "bg-[var(--brand-primary)] text-[var(--brand-contrast)]",
                   "hover:bg-[var(--brand-hover)] transition-all duration-200",
                   "shadow-sm btn-liquid-hover whitespace-nowrap",

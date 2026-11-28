@@ -19,14 +19,17 @@ import {
   Image as ImageIcon,
   UploadCloud,
   Loader2,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   apiListAdminShowcase,
   apiCreateAdminShowcase,
+  apiUpdateAdminShowcase,
   apiDeleteAdminShowcase,
   apiListAdminProjects,
   apiCreateAdminProject,
+  apiUpdateAdminProject,
   apiDeleteAdminProject,
   apiUploadAdminProjectCoverImage,
 } from "@/lib/api";
@@ -40,6 +43,14 @@ interface MetricPair {
 
 const CATEGORIES = ["SaaS", "Enterprise Web", "E-Commerce", "AI Automation", "Mobile", "Other"];
 const BADGES = ["FLAGSHIP", "NEW", "BETA", "UPDATED"];
+const ENUM_TO_CATEGORY: Record<string, string> = {
+  SAAS: "SaaS",
+  ENTERPRISE_WEB: "Enterprise Web",
+  ECOMMERCE: "E-Commerce",
+  AI_AUTOMATION: "AI Automation",
+  MOBILE: "Mobile",
+  OTHER: "Other",
+};
 
 export function ProjectsManager() {
   const [launches, setLaunches] = useState<any[]>([]);
@@ -48,8 +59,12 @@ export function ProjectsManager() {
   const [activeView, setActiveView] = useState<"all" | "launches" | "portfolio">("all");
   const [search, setSearch] = useState("");
 
-  // Add Project / Launch Modal state
+  // Add / Edit Project & Launch Modal state
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingTarget, setEditingTarget] = useState<{
+    kind: "launch" | "project";
+    id: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -114,6 +129,7 @@ export function ProjectsManager() {
   }, [loadAll]);
 
   const resetForm = () => {
+    setEditingTarget(null);
     setPublishToLaunches(true);
     setPublishToPortfolio(true);
     setFeaturedOnHome(true);
@@ -136,13 +152,68 @@ export function ProjectsManager() {
     ]);
   };
 
+  const padMetrics = (raw: any): MetricPair[] => {
+    const arr = Array.isArray(raw)
+      ? raw
+          .filter((m) => m && (m.label || m.value))
+          .slice(0, 3)
+          .map((m) => ({ label: String(m.label || ""), value: String(m.value || "") }))
+      : [];
+    while (arr.length < 3) arr.push({ label: "", value: "" });
+    return arr;
+  };
+
+  const openEditLaunch = (item: any) => {
+    setEditingTarget({ kind: "launch", id: item.id });
+    setPublishToLaunches(true);
+    setPublishToPortfolio(false);
+    setFeaturedOnHome(Boolean(item.featuredOnHome));
+    setName(item.name || "");
+    setTagline(item.tagline || "");
+    setCategory(ENUM_TO_CATEGORY[item.category] || "SaaS");
+    setBadge(BADGES.includes(item.badge) ? item.badge : "FLAGSHIP");
+    setLaunchDate(
+      item.launchDate ? new Date(item.launchDate).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)
+    );
+    setLiveUrl(item.liveUrl || "");
+    setCoverImage(item.coverImageUrl || "");
+    setDescription(item.fullDescription || item.shortDescription || "");
+    setChallenge("");
+    setSolution("");
+    setTechStackInput(Array.isArray(item.techTags) ? item.techTags.join(", ") : "");
+    setFeaturesInput("");
+    setMetrics(padMetrics(item.galleryImages));
+    setModalOpen(true);
+  };
+
+  const openEditProject = (proj: any) => {
+    setEditingTarget({ kind: "project", id: proj.id });
+    setPublishToLaunches(false);
+    setPublishToPortfolio(true);
+    setFeaturedOnHome(true);
+    setName(proj.title || "");
+    setTagline(proj.summary || "");
+    setCategory(ENUM_TO_CATEGORY[proj.category] || "SaaS");
+    setBadge("FLAGSHIP");
+    setLaunchDate(new Date().toISOString().slice(0, 10));
+    setLiveUrl(proj.liveUrl || "");
+    setCoverImage(proj.coverImageUrl || "");
+    setDescription(proj.summary || "");
+    setChallenge(proj.challenge || "");
+    setSolution(proj.solution || "");
+    setTechStackInput(Array.isArray(proj.techTags) ? proj.techTags.join(", ") : "");
+    setFeaturesInput(Array.isArray(proj.features) ? proj.features.join("\n") : "");
+    setMetrics(padMetrics(proj.metrics));
+    setModalOpen(true);
+  };
+
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !tagline.trim()) {
       toast.error("Project name and tagline are required.");
       return;
     }
-    if (!publishToLaunches && !publishToPortfolio) {
+    if (!editingTarget && !publishToLaunches && !publishToPortfolio) {
       toast.error("Select at least one publish destination (Launches or Portfolio).");
       return;
     }
@@ -166,6 +237,42 @@ export function ProjectsManager() {
 
     setSaving(true);
     try {
+      if (editingTarget) {
+        if (editingTarget.kind === "launch") {
+          await apiUpdateAdminShowcase(editingTarget.id, {
+            name: name.trim(),
+            tagline: tagline.trim(),
+            description: description.trim() || tagline.trim(),
+            category,
+            badge,
+            launchDate,
+            techStack: techTags,
+            metrics: cleanMetrics,
+            liveUrl: liveUrl.trim() || "",
+            coverImage: coverImage.trim() || "/images/dinedesk-cover.jpg",
+            featuredOnHome,
+          });
+        } else {
+          await apiUpdateAdminProject(editingTarget.id, {
+            title: name.trim(),
+            summary: tagline.trim(),
+            category,
+            techStack: techTags,
+            challenge: challenge.trim() || description.trim() || tagline.trim(),
+            solution: solution.trim() || description.trim() || tagline.trim(),
+            features: featureList,
+            metrics: cleanMetrics,
+            liveUrl: liveUrl.trim() || "",
+            coverImage: coverImage.trim() || "/images/dinedesk-cover.jpg",
+          });
+        }
+        setModalOpen(false);
+        resetForm();
+        await loadAll();
+        toast.success(`"${name.trim()}" updated successfully!`);
+        return;
+      }
+
       const tasks: Promise<unknown>[] = [];
 
       if (publishToPortfolio) {
@@ -463,16 +570,26 @@ export function ProjectsManager() {
                         </a>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDeleteTarget({ kind: "launch", id: item.id, title: item.name })
-                      }
-                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                      title="Delete Launch"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditLaunch(item)}
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 transition-colors"
+                        title="Edit Launch"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDeleteTarget({ kind: "launch", id: item.id, title: item.name })
+                        }
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                        title="Delete Launch"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -553,16 +670,26 @@ export function ProjectsManager() {
                       <span>View Case Study</span>
                       <ExternalLink size={11} />
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDeleteTarget({ kind: "project", id: proj.id, title: proj.title })
-                      }
-                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                      title="Delete Project"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditProject(proj)}
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 transition-colors"
+                        title="Edit Project"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDeleteTarget({ kind: "project", id: proj.id, title: proj.title })
+                        }
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                        title="Delete Project"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -582,10 +709,16 @@ export function ProjectsManager() {
             <div className="sticky top-0 z-10 px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md flex items-center justify-between">
               <div>
                 <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
-                  Publish Completed Project &amp; Launch
+                  {editingTarget
+                    ? editingTarget.kind === "launch"
+                      ? "Edit Launch Details"
+                      : "Edit Portfolio Case Study"
+                    : "Publish Completed Project & Launch"}
                 </h3>
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  Add complete project details to display across Home, Launches, and Portfolio.
+                  {editingTarget
+                    ? "Update details, cover image, tech stack, and KPI metrics."
+                    : "Add complete project details to display across Home, Launches, and Portfolio."}
                 </p>
               </div>
               <button
@@ -600,37 +733,52 @@ export function ProjectsManager() {
 
             <form onSubmit={(e) => void handlePublish(e)} className="p-6 space-y-6 text-xs">
               {/* Publish Destinations */}
-              <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-2.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-[var(--brand-primary)] block">
-                  Publish Destinations
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={publishToLaunches}
-                      onChange={(e) => setPublishToLaunches(e.target.checked)}
-                    />
-                    <span className="font-semibold">Launches (/launches)</span>
-                  </label>
-                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={publishToPortfolio}
-                      onChange={(e) => setPublishToPortfolio(e.target.checked)}
-                    />
-                    <span className="font-semibold">Portfolio (/projects)</span>
-                  </label>
-                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={featuredOnHome}
-                      onChange={(e) => setFeaturedOnHome(e.target.checked)}
-                    />
-                    <span className="font-semibold">Feature on Home</span>
-                  </label>
+              {!editingTarget && (
+                <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-2.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-[var(--brand-primary)] block">
+                    Publish Destinations
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={publishToLaunches}
+                        onChange={(e) => setPublishToLaunches(e.target.checked)}
+                      />
+                      <span className="font-semibold">Launches (/launches)</span>
+                    </label>
+                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={publishToPortfolio}
+                        onChange={(e) => setPublishToPortfolio(e.target.checked)}
+                      />
+                      <span className="font-semibold">Portfolio (/projects)</span>
+                    </label>
+                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={featuredOnHome}
+                        onChange={(e) => setFeaturedOnHome(e.target.checked)}
+                      />
+                      <span className="font-semibold">Feature on Home</span>
+                    </label>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {editingTarget?.kind === "launch" && (
+                <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={featuredOnHome}
+                    onChange={(e) => setFeaturedOnHome(e.target.checked)}
+                  />
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    Feature on Home Page Flagship Spotlight
+                  </span>
+                </label>
+              )}
 
               {/* 01. Core Identity */}
               <div className="space-y-4">
@@ -1000,7 +1148,15 @@ export function ProjectsManager() {
                   className="h-10 px-6 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-contrast)] font-semibold hover:bg-[var(--brand-hover)] transition-colors inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <CheckCircle2 size={14} />
-                  <span>{saving ? "Publishing..." : "Publish Project & Launch"}</span>
+                  <span>
+                    {saving
+                      ? editingTarget
+                        ? "Saving..."
+                        : "Publishing..."
+                      : editingTarget
+                        ? "Save Changes"
+                        : "Publish Project & Launch"}
+                  </span>
                 </button>
               </div>
             </form>
