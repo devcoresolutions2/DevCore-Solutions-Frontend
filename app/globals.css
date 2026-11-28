@@ -1358,6 +1358,9 @@
   .max-w-7xl {
     max-width: var(--container-7xl);
   }
+  .max-w-\[78px\] {
+    max-width: 78px;
+  }
   .max-w-\[80vw\] {
     max-width: 80vw;
   }
@@ -1366,9 +1369,6 @@
   }
   .max-w-\[92vw\] {
     max-width: 92vw;
-  }
-  .max-w-\[96px\] {
-    max-width: 96px;
   }
   .max-w-\[100vw\] {
     max-width: 100vw;
@@ -1681,6 +1681,9 @@
   }
   .gap-\(--card-spacing\) {
     gap: var(--card-spacing);
+  }
+  .gap-0 {
+    gap: 0px;
   }
   .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
@@ -6071,6 +6074,9 @@
     .sm\:justify-start {
       justify-content: flex-start;
     }
+    .sm\:gap-1\.5 {
+      gap: calc(var(--spacing) * 1.5);
+    }
     .sm\:gap-2 {
       gap: calc(var(--spacing) * 2);
     }
@@ -6767,17 +6773,23 @@
     .xl\:col-span-8 {
       grid-column: span 8 / span 8;
     }
-    .xl\:flex {
-      display: flex;
-    }
     .xl\:inline {
       display: inline;
     }
     .xl\:inline-block {
       display: inline-block;
     }
+    .xl\:h-9 {
+      height: calc(var(--spacing) * 9);
+    }
+    .xl\:w-9 {
+      width: calc(var(--spacing) * 9);
+    }
     .xl\:w-\[460px\] {
       width: 460px;
+    }
+    .xl\:max-w-\[110px\] {
+      max-width: 110px;
     }
     .xl\:grid-cols-3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -6788,12 +6800,31 @@
     .xl\:flex-row {
       flex-direction: row;
     }
-    .xl\:px-2 {
-      padding-inline: calc(var(--spacing) * 2);
+    .xl\:gap-0\.5 {
+      gap: calc(var(--spacing) * 0.5);
+    }
+    .xl\:gap-2 {
+      gap: calc(var(--spacing) * 2);
+    }
+    .xl\:px-2\.5 {
+      padding-inline: calc(var(--spacing) * 2.5);
+    }
+    .xl\:px-3\.5 {
+      padding-inline: calc(var(--spacing) * 3.5);
+    }
+    .xl\:pr-2\.5 {
+      padding-right: calc(var(--spacing) * 2.5);
+    }
+    .xl\:pl-1\.5 {
+      padding-left: calc(var(--spacing) * 1.5);
     }
     .xl\:text-5xl {
       font-size: var(--text-5xl);
       line-height: var(--tw-leading, var(--text-5xl--line-height));
+    }
+    .xl\:text-xs {
+      font-size: var(--text-xs);
+      line-height: var(--tw-leading, var(--text-xs--line-height));
     }
     .xl\:text-\[13px\] {
       font-size: 13px;

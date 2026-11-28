@@ -3195,6 +3195,29 @@ export async function apiCreateAdminShowcase(payload: {
   });
 }
 
+export async function apiUpdateAdminShowcase(
+  id: string,
+  payload: {
+    name?: string;
+    tagline?: string;
+    description?: string;
+    category?: string;
+    badge?: string;
+    launchDate?: string;
+    techStack?: string[];
+    metrics?: { label: string; value: string }[];
+    liveUrl?: string;
+    coverImage?: string;
+    caseStudySlug?: string;
+    featuredOnHome?: boolean;
+  }
+): Promise<{ item: any }> {
+  return await apiFetch(`/api/admin/content/showcase/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function apiDeleteAdminShowcase(id: string): Promise<{ deleted: boolean; id: string }> {
   return await apiFetch(`/api/admin/content/showcase/${encodeURIComponent(id)}`, {
     method: "DELETE",
@@ -3220,6 +3243,27 @@ export async function apiCreateAdminProject(payload: {
 }): Promise<{ item: any }> {
   return await apiFetch("/api/admin/content/projects", {
     method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function apiUpdateAdminProject(
+  id: string,
+  payload: {
+    title?: string;
+    summary?: string;
+    category?: string;
+    techStack?: string[];
+    challenge?: string;
+    solution?: string;
+    features?: string[];
+    metrics?: { label: string; value: string }[];
+    liveUrl?: string;
+    coverImage?: string;
+  }
+): Promise<{ item: any }> {
+  return await apiFetch(`/api/admin/content/projects/${encodeURIComponent(id)}`, {
+    method: "PATCH",
     body: JSON.stringify(payload),
   });
 }
