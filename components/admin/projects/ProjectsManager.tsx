@@ -551,7 +551,7 @@ export function ProjectsManager() {
                   <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2">
                       <Link
-                        href={`/launches/${item.slug}`}
+                        href={`/launches`}
                         target="_blank"
                         className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] font-medium inline-flex items-center gap-1"
                       >
