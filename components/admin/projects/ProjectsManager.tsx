@@ -32,6 +32,8 @@ import {
   apiUpdateAdminProject,
   apiDeleteAdminProject,
   apiUploadAdminProjectCoverImage,
+  type ShowcaseItem,
+  type ProjectItem,
 } from "@/lib/api";
 import ConfirmDialog from "@/components/admin/shared/ConfirmDialog";
 import { cn } from "@/lib/utils";
@@ -40,6 +42,25 @@ interface MetricPair {
   label: string;
   value: string;
 }
+
+type AdminLaunchRecord = ShowcaseItem & {
+  shortDescription?: string;
+  fullDescription?: string;
+  coverImageUrl?: string;
+  techTags?: string[];
+  galleryImages?: unknown;
+  launchDate?: string;
+  featuredOnHome?: boolean;
+};
+
+type AdminProjectRecord = ProjectItem & {
+  title?: string;
+  summary?: string;
+  description?: string;
+  coverImageUrl?: string;
+  techTags?: string[];
+  metrics?: MetricPair[];
+};
 
 const CATEGORIES = ["SaaS", "Enterprise Web", "E-Commerce", "AI Automation", "Mobile", "Other"];
 const BADGES = ["FLAGSHIP", "NEW", "BETA", "UPDATED"];
@@ -52,9 +73,13 @@ const ENUM_TO_CATEGORY: Record<string, string> = {
   OTHER: "Other",
 };
 
+function getErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
 export function ProjectsManager() {
-  const [launches, setLaunches] = useState<any[]>([]);
-  const [projects, setProjects] = useState<any[]>([]);
+  const [launches, setLaunches] = useState<AdminLaunchRecord[]>([]);
+  const [projects, setProjects] = useState<AdminProjectRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState<"all" | "launches" | "portfolio">("all");
   const [search, setSearch] = useState("");
@@ -112,21 +137,41 @@ export function ProjectsManager() {
     try {
       setLoading(true);
       const [scRes, prRes] = await Promise.all([
-        apiListAdminShowcase().catch(() => ({ items: [] })),
-        apiListAdminProjects().catch(() => ({ items: [] })),
+        apiListAdminShowcase().catch(() => ({ items: [] as AdminLaunchRecord[] })),
+        apiListAdminProjects().catch(() => ({ items: [] as AdminProjectRecord[] })),
       ]);
-      setLaunches(scRes.items || []);
-      setProjects(prRes.items || []);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to load projects and launches.");
+      setLaunches((scRes.items || []) as AdminLaunchRecord[]);
+      setProjects((prRes.items || []) as AdminProjectRecord[]);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Failed to load projects and launches."));
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    let active = true;
+    (async () => {
+      try {
+        const [scRes, prRes] = await Promise.all([
+          apiListAdminShowcase().catch(() => ({ items: [] as AdminLaunchRecord[] })),
+          apiListAdminProjects().catch(() => ({ items: [] as AdminProjectRecord[] })),
+        ]);
+        if (!active) return;
+        setLaunches((scRes.items || []) as AdminLaunchRecord[]);
+        setProjects((prRes.items || []) as AdminProjectRecord[]);
+      } catch (err: unknown) {
+        if (active) {
+          toast.error(getErrorMessage(err, "Failed to load projects and launches."));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const resetForm = () => {
     setEditingTarget(null);
@@ -152,56 +197,75 @@ export function ProjectsManager() {
     ]);
   };
 
-  const padMetrics = (raw: any): MetricPair[] => {
+  const padMetrics = (raw: unknown): MetricPair[] => {
     const arr = Array.isArray(raw)
       ? raw
-          .filter((m) => m && (m.label || m.value))
-          .slice(0, 3)
-          .map((m) => ({ label: String(m.label || ""), value: String(m.value || "") }))
+        .filter(
+          (m): m is { label?: unknown; value?: unknown } =>
+            Boolean(m) &&
+            typeof m === "object" &&
+            Boolean(
+              (m as { label?: unknown }).label || (m as { value?: unknown }).value
+            )
+        )
+        .slice(0, 3)
+        .map((m) => ({ label: String(m.label || ""), value: String(m.value || "") }))
       : [];
     while (arr.length < 3) arr.push({ label: "", value: "" });
     return arr;
   };
 
-  const openEditLaunch = (item: any) => {
+  const openEditLaunch = (item: AdminLaunchRecord) => {
     setEditingTarget({ kind: "launch", id: item.id });
     setPublishToLaunches(true);
     setPublishToPortfolio(false);
     setFeaturedOnHome(Boolean(item.featuredOnHome));
     setName(item.name || "");
     setTagline(item.tagline || "");
-    setCategory(ENUM_TO_CATEGORY[item.category] || "SaaS");
-    setBadge(BADGES.includes(item.badge) ? item.badge : "FLAGSHIP");
+    setCategory(ENUM_TO_CATEGORY[item.category] || item.category || "SaaS");
+    setBadge(item.badge && BADGES.includes(item.badge) ? item.badge : "FLAGSHIP");
     setLaunchDate(
-      item.launchDate ? new Date(item.launchDate).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)
+      item.launchDate
+        ? new Date(item.launchDate).toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10)
     );
     setLiveUrl(item.liveUrl || "");
-    setCoverImage(item.coverImageUrl || "");
-    setDescription(item.fullDescription || item.shortDescription || "");
+    setCoverImage(item.coverImageUrl || item.coverImage || "");
+    setDescription(item.fullDescription || item.shortDescription || item.description || "");
     setChallenge("");
     setSolution("");
-    setTechStackInput(Array.isArray(item.techTags) ? item.techTags.join(", ") : "");
+    const tags = Array.isArray(item.techTags)
+      ? item.techTags
+      : Array.isArray(item.techStack)
+        ? item.techStack
+        : [];
+    setTechStackInput(tags.join(", "));
     setFeaturesInput("");
-    setMetrics(padMetrics(item.galleryImages));
+    setMetrics(padMetrics(item.galleryImages ?? item.metrics));
     setModalOpen(true);
   };
 
-  const openEditProject = (proj: any) => {
+  const openEditProject = (proj: AdminProjectRecord) => {
     setEditingTarget({ kind: "project", id: proj.id });
     setPublishToLaunches(false);
     setPublishToPortfolio(true);
     setFeaturedOnHome(true);
-    setName(proj.title || "");
-    setTagline(proj.summary || "");
-    setCategory(ENUM_TO_CATEGORY[proj.category] || "SaaS");
+    setName(proj.title || proj.name || "");
+    setTagline(proj.summary || proj.tagline || "");
+    setCategory(ENUM_TO_CATEGORY[proj.category] || proj.category || "SaaS");
     setBadge("FLAGSHIP");
     setLaunchDate(new Date().toISOString().slice(0, 10));
     setLiveUrl(proj.liveUrl || "");
-    setCoverImage(proj.coverImageUrl || "");
-    setDescription(proj.summary || "");
+    setCoverImage(proj.coverImageUrl || proj.coverImage || "");
+    setDescription(proj.summary || proj.description || "");
     setChallenge(proj.challenge || "");
     setSolution(proj.solution || "");
-    setTechStackInput(Array.isArray(proj.techTags) ? proj.techTags.join(", ") : "");
+    const tags = Array.isArray(proj.techTags)
+      ? proj.techTags
+      : Array.isArray(proj.techStack)
+        ? proj.techStack
+        : [];
+    setTechStackInput(tags.join(", "));
     setFeaturesInput(Array.isArray(proj.features) ? proj.features.join("\n") : "");
     setMetrics(padMetrics(proj.metrics));
     setModalOpen(true);
@@ -318,8 +382,8 @@ export function ProjectsManager() {
       resetForm();
       await loadAll();
       toast.success(`"${name.trim()}" published to PostgreSQL & live site!`);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to publish project.");
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Failed to publish project."));
     } finally {
       setSaving(false);
     }
@@ -337,8 +401,8 @@ export function ProjectsManager() {
       setDeleteTarget(null);
       await loadAll();
       toast.success(`Deleted "${deleteTarget.title}".`);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to delete item.");
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Failed to delete item."));
     } finally {
       setDeleting(false);
     }
@@ -355,10 +419,16 @@ export function ProjectsManager() {
   const filteredProjects = projects.filter(
     (p) =>
       !q ||
-      p.title?.toLowerCase().includes(q) ||
-      p.summary?.toLowerCase().includes(q) ||
+      (p.title || p.name)?.toLowerCase().includes(q) ||
+      (p.summary || p.tagline)?.toLowerCase().includes(q) ||
       p.slug?.toLowerCase().includes(q)
   );
+
+  const viewTabs: Array<{ id: "all" | "launches" | "portfolio"; label: string }> = [
+    { id: "all", label: `All (${launches.length + projects.length})` },
+    { id: "launches", label: `Launches (${launches.length})` },
+    { id: "portfolio", label: `Portfolio (${projects.length})` },
+  ];
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -444,15 +514,11 @@ export function ProjectsManager() {
       {/* Filter & Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] w-fit">
-          {[
-            { id: "all", label: `All (${launches.length + projects.length})` },
-            { id: "launches", label: `Launches (${launches.length})` },
-            { id: "portfolio", label: `Portfolio (${projects.length})` },
-          ].map((tab) => (
+          {viewTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveView(tab.id as any)}
+              onClick={() => setActiveView(tab.id)}
               className={cn(
                 "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors",
                 activeView === tab.id
@@ -504,95 +570,106 @@ export function ProjectsManager() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredLaunches.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-4 shadow-sm"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-20 h-16 rounded-xl overflow-hidden bg-[var(--bg-elevated)] border border-[var(--border-subtle)] shrink-0">
-                      <img
-                        src={item.coverImageUrl || "/images/dinedesk-cover.jpg"}
-                        alt={item.name}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)]/12 text-[var(--brand-primary)] font-mono text-[10px] font-bold">
-                          {item.featuredOnHome ? "FLAGSHIP • HOME" : item.badge}
-                        </span>
-                        <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                          {item.category}
-                        </span>
+              {filteredLaunches.map((item) => {
+                const tags = Array.isArray(item.techTags)
+                  ? item.techTags
+                  : Array.isArray(item.techStack)
+                    ? item.techStack
+                    : [];
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-4 shadow-sm"
+                  >
+                    <div className="flex items-start gap-3.5">
+                      <div className="w-20 h-16 rounded-xl overflow-hidden bg-[var(--bg-elevated)] border border-[var(--border-subtle)] shrink-0">
+                        <img
+                          src={
+                            item.coverImageUrl ||
+                            item.coverImage ||
+                            "/images/dinedesk-cover.jpg"
+                          }
+                          alt={item.name}
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                      <h3 className="font-bold text-sm text-[var(--text-primary)] truncate mt-1">
-                        {item.name}
-                      </h3>
-                      <p className="text-xs text-[var(--text-secondary)] line-clamp-2 mt-0.5">
-                        {item.tagline}
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)]/12 text-[var(--brand-primary)] font-mono text-[10px] font-bold">
+                            {item.featuredOnHome ? "FLAGSHIP • HOME" : item.badge}
+                          </span>
+                          <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                            {item.category}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-sm text-[var(--text-primary)] truncate mt-1">
+                          {item.name}
+                        </h3>
+                        <p className="text-xs text-[var(--text-secondary)] line-clamp-2 mt-0.5">
+                          {item.tagline}
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  {Array.isArray(item.techTags) && item.techTags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {item.techTags.slice(0, 5).map((tag: string) => (
-                        <span
-                          key={tag}
-                          className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono text-[10px] text-[var(--text-secondary)]"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                    {tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {tags.slice(0, 5).map((tag: string) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono text-[10px] text-[var(--text-secondary)]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
-                  <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2">
-                      <Link
-                        href={`/launches`}
-                        target="_blank"
-                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] font-medium inline-flex items-center gap-1"
-                      >
-                        <span>View Launch</span>
-                        <ExternalLink size={11} />
-                      </Link>
-                      {item.liveUrl && (
-                        <a
-                          href={item.liveUrl}
+                    <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/launches`}
                           target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1"
+                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] font-medium inline-flex items-center gap-1"
                         >
-                          <Globe size={11} />
-                          <span>Live</span>
-                        </a>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditLaunch(item)}
-                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 transition-colors"
-                        title="Edit Launch"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDeleteTarget({ kind: "launch", id: item.id, title: item.name })
-                        }
-                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                        title="Delete Launch"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                          <span>View Launch</span>
+                          <ExternalLink size={11} />
+                        </Link>
+                        {item.liveUrl && (
+                          <a
+                            href={item.liveUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1"
+                          >
+                            <Globe size={11} />
+                            <span>Live</span>
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditLaunch(item)}
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 transition-colors"
+                          title="Edit Launch"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({ kind: "launch", id: item.id, title: item.name })
+                          }
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                          title="Delete Launch"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
@@ -622,77 +699,94 @@ export function ProjectsManager() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredProjects.map((proj) => (
-                <div
-                  key={proj.id}
-                  className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-4 shadow-sm"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-20 h-16 rounded-xl overflow-hidden bg-[var(--bg-elevated)] border border-[var(--border-subtle)] shrink-0">
-                      <img
-                        src={proj.coverImageUrl || "/images/dinedesk-cover.jpg"}
-                        alt={proj.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 font-mono text-[10px] font-bold">
-                        CASE STUDY &bull; {proj.category}
-                      </span>
-                      <h3 className="font-bold text-sm text-[var(--text-primary)] truncate mt-1">
-                        {proj.title}
-                      </h3>
-                      <p className="text-xs text-[var(--text-secondary)] line-clamp-2 mt-0.5">
-                        {proj.summary}
-                      </p>
-                    </div>
-                  </div>
-
-                  {Array.isArray(proj.techTags) && proj.techTags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {proj.techTags.slice(0, 5).map((tag: string) => (
-                        <span
-                          key={tag}
-                          className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono text-[10px] text-[var(--text-secondary)]"
-                        >
-                          {tag}
+              {filteredProjects.map((proj) => {
+                const displayTitle = proj.title || proj.name || "Untitled Project";
+                const displaySummary = proj.summary || proj.tagline || "";
+                const tags = Array.isArray(proj.techTags)
+                  ? proj.techTags
+                  : Array.isArray(proj.techStack)
+                    ? proj.techStack
+                    : [];
+                return (
+                  <div
+                    key={proj.id}
+                    className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-4 shadow-sm"
+                  >
+                    <div className="flex items-start gap-3.5">
+                      <div className="w-20 h-16 rounded-xl overflow-hidden bg-[var(--bg-elevated)] border border-[var(--border-subtle)] shrink-0">
+                        <img
+                          src={
+                            proj.coverImageUrl ||
+                            proj.coverImage ||
+                            "/images/dinedesk-cover.jpg"
+                          }
+                          alt={displayTitle}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 font-mono text-[10px] font-bold">
+                          CASE STUDY &bull; {proj.category}
                         </span>
-                      ))}
+                        <h3 className="font-bold text-sm text-[var(--text-primary)] truncate mt-1">
+                          {displayTitle}
+                        </h3>
+                        <p className="text-xs text-[var(--text-secondary)] line-clamp-2 mt-0.5">
+                          {displaySummary}
+                        </p>
+                      </div>
                     </div>
-                  )}
 
-                  <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
-                    <Link
-                      href={`/projects/${proj.slug}`}
-                      target="_blank"
-                      className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] font-medium inline-flex items-center gap-1"
-                    >
-                      <span>View Case Study</span>
-                      <ExternalLink size={11} />
-                    </Link>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditProject(proj)}
-                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 transition-colors"
-                        title="Edit Project"
+                    {tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {tags.slice(0, 5).map((tag: string) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono text-[10px] text-[var(--text-secondary)]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
+                      <Link
+                        href={`/projects/${proj.slug}`}
+                        target="_blank"
+                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] font-medium inline-flex items-center gap-1"
                       >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDeleteTarget({ kind: "project", id: proj.id, title: proj.title })
-                        }
-                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                        title="Delete Project"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                        <span>View Case Study</span>
+                        <ExternalLink size={11} />
+                      </Link>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditProject(proj)}
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 transition-colors"
+                          title="Edit Project"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({
+                              kind: "project",
+                              id: proj.id,
+                              title: displayTitle,
+                            })
+                          }
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                          title="Delete Project"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
@@ -886,8 +980,8 @@ export function ProjectsManager() {
                           const url = await apiUploadAdminProjectCoverImage(file);
                           setCoverImage(url);
                           toast.success("Cover image uploaded to Cloudinary!");
-                        } catch (err: any) {
-                          toast.error(err?.message || "Failed to upload cover image.");
+                        } catch (err: unknown) {
+                          toast.error(getErrorMessage(err, "Failed to upload cover image."));
                         } finally {
                           setUploadingCover(false);
                         }
@@ -925,8 +1019,8 @@ export function ProjectsManager() {
                           const url = await apiUploadAdminProjectCoverImage(file);
                           setCoverImage(url);
                           toast.success("Cover image uploaded to Cloudinary!");
-                        } catch (err: any) {
-                          toast.error(err?.message || "Failed to upload cover image.");
+                        } catch (err: unknown) {
+                          toast.error(getErrorMessage(err, "Failed to upload cover image."));
                         } finally {
                           setUploadingCover(false);
                         }
@@ -1006,7 +1100,9 @@ export function ProjectsManager() {
                 </h4>
 
                 <div className="space-y-1">
-                  <label className="font-semibold block">Executive Description (Shown on Launches &amp; Home)</label>
+                  <label className="font-semibold block">
+                    Executive Description (Shown on Launches &amp; Home)
+                  </label>
                   <textarea
                     rows={3}
                     placeholder="Full overview of the platform, target users, and business impact..."
@@ -1018,7 +1114,9 @@ export function ProjectsManager() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="font-semibold block">Problem / Architectural Challenge</label>
+                    <label className="font-semibold block">
+                      Problem / Architectural Challenge
+                    </label>
                     <textarea
                       rows={3}
                       placeholder="What bottleneck or pain point did the client face?"
@@ -1059,10 +1157,14 @@ export function ProjectsManager() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-semibold block">Key Implemented Features (One per line)</label>
+                  <label className="font-semibold block">
+                    Key Implemented Features (One per line)
+                  </label>
                   <textarea
                     rows={3}
-                    placeholder={"Real-time order tracking & kitchen console\nStripe 1-click checkout & webhook settlement\nRole-based admin dashboard"}
+                    placeholder={
+                      "Real-time order tracking & kitchen console\nStripe 1-click checkout & webhook settlement\nRole-based admin dashboard"
+                    }
                     value={featuresInput}
                     onChange={(e) => setFeaturesInput(e.target.value)}
                     className="w-full p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] resize-none"
